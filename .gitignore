@@ -1,0 +1,57 @@
+*.iml
+*.class
+*.jar
+*.aar
+*.apk
+*.symbols
+*.map
+*.dsym
+*.zip
+*.tar.gz
+*.so
+.vscode/
+.idea/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+build/
+ios/Flutter/.last_build_id
+ios/Runner/Assets.xcassets/AppIcon.appiconset/
+ios/Runner/GeneratedPluginRegistrant.*
+android/app/src/main/jniLibs/x86/
+android/app/src/main/jniLibs/x86_64/
+android/app/src/main/jniLibs/armeabi-v7a/
+android/libs/
+test_*.lrc
+
+# Local collaboration log (shared by TRAE + WorkBuddy), kept locally only, not pushed to the remote repo
+WORKLOG.md
+
+# Local historical version snapshot (~2.4GB, for comparison reference), not tracked
+test/ZenFile-v1.1.32/
+
+# File accidentally created from a Windows reserved device name
+/nul
+
+# Release notes (covered by the in-app "What's new" page; no longer tracked in the repo)
+RELEASE_NOTES.md
+
+# OOM debugging heap dumps
+*.hprof
+
+# Android Kotlin build cache (not version-controlled)
+android/.kotlin/
+
+# Flutter tool internal state and temporary l10n generation output (not tracked)
+.flutter_tool_state
+gen_err.txt
+gen_out.txt
+
+# Local temporary vendored sources (not tracked; forks that must be tracked go in plugins/)
+vendor/
+
+# Temporary AI collaboration analysis artifacts (screen recording frames, measurement scripts, analyze output), not tracked
+.local/
+scripts/analyze_out.txt

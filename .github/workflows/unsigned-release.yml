@@ -1,0 +1,114 @@
+name: Build Unsigned Release APK
+
+on:
+  workflow_dispatch:
+  # Also build the unsigned APK on PRs that touch the build inputs, so the
+  # unsigned path is exercised before it lands on main.
+  pull_request:
+    paths:
+      - '.github/workflows/unsigned-release.yml'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/proguard-rules.pro'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Unsigned Release APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Get App Version
+        id: get_version
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 1)
+          echo "APP_VERSION=v$VERSION" >> $GITHUB_ENV
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Patch flutter_avif_android duplicate class
+        run: |
+          FILE=$(find $HOME/.pub-cache -path "*/flutter_avif_android-*/android/src/main/java/com/teknorota/flutter_avif/FlutterAvifPlugin.java" 2>/dev/null | head -1)
+          if [ -n "$FILE" ]; then
+            echo "// Cleared to resolve redeclaration conflict with Kotlin file in same package" > "$FILE"
+            echo "Patched: $FILE"
+          else
+            echo "flutter_avif_android Java file not found, skipping patch."
+          fi
+
+      # ORG_GRADLE_PROJECT_unsignedBuild is read by android/app/build.gradle.kts,
+      # which clears the release signingConfig for this build only.
+      - name: Build unsigned arm64-v8a APK
+        env:
+          ORG_GRADLE_PROJECT_unsignedBuild: "true"
+        run: flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons
+
+      - name: Verify and rename APK
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -f "$APK" || { echo "APK not found at $APK"; ls -l build/app/outputs/flutter-apk/ || true; exit 1; }
+
+          APKSIGNER=$(command -v apksigner 2>/dev/null || true)
+          if [ -z "$APKSIGNER" ]; then
+            SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+            APKSIGNER=$(find "$SDK" -type f -name apksigner 2>/dev/null | sort -V | tail -1)
+          fi
+
+          if [ -n "$APKSIGNER" ]; then
+            if "$APKSIGNER" verify "$APK" >/dev/null 2>&1; then
+              echo "Expected an unsigned APK, but $APKSIGNER verifies it as signed."
+              exit 1
+            fi
+            echo "Confirmed unsigned with $APKSIGNER"
+          else
+            echo "apksigner not found; checking signature entries directly"
+            python3 - "$APK" <<'PY'
+          import struct, sys, zipfile
+          p = sys.argv[1]
+          d = open(p, 'rb').read()
+          i = d.rfind(b'PK\x05\x06')
+          if i < 0:
+              sys.exit('No EOCD found')
+          cd = struct.unpack_from('<I', d, i + 16)[0]
+          if cd >= 24 and d[cd - 16:cd] == b'APK Sig Block 42':
+              sys.exit('APK has a v2+ signing block')
+          z = zipfile.ZipFile(p)
+          sig = [n for n in z.namelist() if n.startswith('META-INF/') and n.upper().endswith(('.SF', '.RSA', '.DSA', '.EC'))]
+          if sig:
+              sys.exit('APK has v1 signature files: %s' % sig)
+          print('Confirmed: APK has no v1/v2/v3 signature')
+          PY
+          fi
+
+          mv "$APK" "build/app/outputs/flutter-apk/Z3nF113-${APP_VERSION}-arm64-v8a-unsigned.apk"
+
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: Z3nF113-${{ env.APP_VERSION }}-arm64-v8a-unsigned
+          path: build/app/outputs/flutter-apk/Z3nF113-${{ env.APP_VERSION }}-arm64-v8a-unsigned.apk
+          if-no-files-found: error

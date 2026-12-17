@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Media playback notification channel name (required by Media3 DefaultMediaNotificationProvider) -->
+    <string name="z3nf113_audio_channel">Z3nF113 Audio Player</string>
+    <!-- 1×1 launcher widget: label is shown in the widget picker, description is its subtitle -->
+    <string name="z3nf113_icon_widget_label">Z3nF113</string>
+    <string name="z3nf113_icon_widget_description">App icon made from your imported image</string>
+    <!-- System file picker: message shown when the selected file is not under the internal storage root exposed by the provider -->
+    <string name="picker_only_internal_storage">Only files under internal storage (/storage/emulated/0) are supported</string>
+    <!-- System file picker: subtitle of the provider root entry. In drawers that only list provider roots (DocumentsUI /
+         vivo "Open document"), tapping the entry itself opens a system-rendered list; only tapping "↪" on the right opens Z3nF113's
+         own picker — this hint directs users to the arrow. -->
+    <string name="picker_root_summary">Internal storage · Tap the arrow on the right to pick with Z3nF113</string>
+</resources>

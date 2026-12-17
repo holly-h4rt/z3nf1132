@@ -1,0 +1,130 @@
+name: Build APK  
+  
+on:  
+  push:  
+    branches:  
+      - main  
+    paths-ignore:  
+      - '**.md'  
+      - '.gitignore'  
+      - 'LICENSE'  
+      - 'docs/**'  
+  pull_request:  
+    branches:  
+      - main  
+    paths-ignore:  
+      - '**.md'  
+      - '.gitignore'  
+      - 'LICENSE'  
+      - 'docs/**'  
+  workflow_dispatch:  
+  
+concurrency:  
+  group: ${{ github.workflow }}-${{ github.ref }}  
+  cancel-in-progress: true  
+  
+jobs:  
+  build:  
+    name: Build Release APK  
+    runs-on: ubuntu-latest  
+    permissions:  
+      contents: write  
+  
+    steps:  
+      - name: Checkout Repository  
+        uses: actions/checkout@v5  
+  
+      - name: Get App Version  
+        id: get_version  
+        run: |  
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d '+' -f 1)  
+          echo "APP_VERSION=v$VERSION" >> $GITHUB_ENV  
+  
+      - name: Check if Version Already Released  
+        id: check_release  
+        env:  
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}  
+        run: |  
+          if gh release view ${{ env.APP_VERSION }} --repo ${{ github.repository }} >/dev/null 2>&1; then  
+            echo "Version ${{ env.APP_VERSION }} is already released. Skipping build!"  
+            echo "exists=true" >> $GITHUB_OUTPUT  
+          else  
+            echo "Version ${{ env.APP_VERSION }} is new. Proceeding with build!"  
+            echo "exists=false" >> $GITHUB_OUTPUT  
+          fi  
+  
+      - name: Set up Java  
+        uses: actions/setup-java@v5  
+        with:  
+          distribution: 'zulu'  
+          java-version: '17'  
+          cache: 'gradle'  
+  
+      - name: Set up Flutter  
+        uses: subosito/flutter-action@v2  
+        with:  
+          flutter-version: '3.50.2'  
+          channel: 'stable'  
+          cache: true  
+  
+      - name: Install Dependencies  
+        run: flutter pub get --enforce-lockfile  
+  
+      - name: Patch flutter_avif_android duplicate class  
+        run: |  
+          FILE=$(find $HOME/.pub-cache -path "*/flutter_avif_android-*/android/src/main/java/com/teknorota/flutter_avif/FlutterAvifPlugin.java" 2>/dev/null | head -1)  
+          if [ -n "$FILE" ]; then  
+            echo "// Cleared to resolve redeclaration conflict with Kotlin file in same package" > "$FILE"  
+            echo "Patched: $FILE"  
+          else  
+            echo "flutter_avif_android Java file not found, skipping patch."  
+          fi  
+  
+      - name: Configure Keystore and Signing  
+        env:  
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}  
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}  
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}  
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}  
+        run: |  
+          if [ -n "$KEYSTORE_BASE64" ]; then  
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks  
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \  
+              "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties  
+          else  
+            echo "Keystore secrets not found, skipping cryptographic signing setup."  
+          fi  
+  
+      # Flutter 3.44+ intentionally leaves libapp.so stripping to AGP, so
+      # gen_snapshot warns about the intermediate DWARF. The packaged APK is stripped.
+      # arm64-v8a only: the app ships a single 64-bit ARM APK.
+      - name: Build arm64-v8a APK
+        run: flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons
+
+      - name: Rename APK
+        run: |
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Z3nF113-${{ env.APP_VERSION }}-arm64-v8a.apk
+
+      - name: Upload APK to Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: Z3nF113-${{ env.APP_VERSION }}-arm64-v8a
+          path: build/app/outputs/flutter-apk/Z3nF113-${{ env.APP_VERSION }}-arm64-v8a.apk
+          if-no-files-found: error
+  
+      - name: Release APKs  
+        if: steps.check_release.outputs.exists == 'false' && github.event_name == 'push' && github.ref == 'refs/heads/main'  
+        uses: softprops/action-gh-release@v3  
+        with:  
+          tag_name: ${{ env.APP_VERSION }}  
+          name: "Z3nF113 Release ${{ env.APP_VERSION }}"  
+          body: |  
+            ### Z3nF113 Release ${{ env.APP_VERSION }}  
+            * **arm64-v8a only**: this release targets 64-bit ARM Android devices.
+            * Release-signed, R8 code shrinking, Dart obfuscation, native libraries uncompressed.  
+          draft: false  
+          prerelease: false  
+          make_latest: true  
+          files: build/app/outputs/flutter-apk/Z3nF113-${{ env.APP_VERSION }}-arm64-v8a.apk
+        env:  
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  

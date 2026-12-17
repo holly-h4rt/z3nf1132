@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--═════════════════════════════════════ ══════════════════════════════════════
+ Resource clipping whitelist (corresponding to isShrinkResources = true of android/app/build.gradle.kts)
+ ═════════════════════════════════════ ══════════════════════════════════════
+
+ 🔴 Why is this file necessary (2026-09-28 v3.2.0 online incident root cause):
+
+ AGP's resource clipping only recognizes "**code/static references** in AndroidManifest",
+ It **cannot see resource names** written in Dart strings (such as
+ `AudioServiceConfig.androidNotificationIcon: 'xxx/yyy'`).
+
+ v3.2.0 changed the application icon from `@mipmap/ic_launcher` to `@drawable/ic_launcher_*`
+ (Multi-icon switching function), so `mipmap/` the entire directory loses all static references ⇒ **Crunched** ⇒
+ Notification icon `getIdentifier("ic_launcher","mipmap",pkg)` Return **0** ⇒
+ `setSmallIcon(0)` ⇒ Android 11+ in `NotificationManager.fixNotification()`
+ Throw `IllegalArgumentException: Invalid notification (no valid small icon)` directly
+ ⇒ The main thread is not captured ⇒ The process is killed (user feedback: "It crashes after playing and jumps to the next song").
+
+ ⚠️ Therefore: **All resources that are "only referenced by name on the Dart side" must be registered here**.
+ When adding/renaming such resources, the file must be modified simultaneously, otherwise the online system will crash.-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_z3nf113,@drawable/ic_launcher_monochrome,@mipmap/ic_launcher,@mipmap/ic_launcher_round" />

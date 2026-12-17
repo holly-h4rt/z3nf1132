@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Dedicated "status bar small icon" for the media notification (audio_service).
+
+  ⚠️ Why the app icon (`mipmap/ic_launcher` / `drawable/ic_launcher_*`) cannot be used directly:
+  1. Notification small icons must be **pure alpha monochrome images**, otherwise Android 5.0+ renders the whole opaque
+     area as a solid white blob;
+  2. App icon resources are re-pointed by the `activity-alias` icon switching feature, and
+     with `isShrinkResources = true`, icons "referenced only by Dart strings" get stripped
+     ⇒ `setSmallIcon(0)` ⇒ throws `Invalid notification (no valid small icon)`.
+
+  This file is a **standalone, self-owned resource**, not part of icon switching, and is registered in `res/raw/keep.xml`
+  so it is always packaged into the APK. Shape = folder + play triangle (same semantics as the app icon).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M26,30h20l6,6h30c3.3,0 6,2.7 6,6v36c0,3.3 -2.7,6 -6,6h-56c-3.3,0 -6,-2.7 -6,-6v-42c0,-3.3 2.7,-6 6,-6z M48,46l18,10l-18,10z" />
+</vector>

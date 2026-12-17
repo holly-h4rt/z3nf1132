@@ -1,0 +1,574 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!--Fast WiFi Direct (P2P): Android 10-12 finds that the peer device name needs to be accurately located; 13+ replaces it with NEARBY_WIFI_DEVICES-->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="tiramisu" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Legacy storage for Android <= 12 (API 32) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion" />
+    <!--tools:replace: The camera_android_camerax plug-in also declares WRITE_EXTERNAL_STORAGE@maxSdkVersion=28,
+ The conflict with the 32 of this application causes the manifest merge to fail; here, the 32 of this application is explicitly used as the criterion (covering Android 12).-->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Granular media permissions for Android 13+ (API 33+) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Required for image/video metadata (EXIF) on Android 10+ (API 29+) -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--Scan: Camera permissions-->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!--Background playback keeps CPU awake to prevent audio interruption caused by system hibernation-->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!--Request to ignore battery optimization to prevent the system from killing background playback services-->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!--Floating window permission: used for desktop lyrics floating window display-->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
+    <!--Safe fingerprint unlocking (local_auth)-->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <application
+        android:label="Z3nF113"
+        android:name="${applicationName}"
+        android:icon="@drawable/ic_launcher_blue_gold"
+        android:requestLegacyExternalStorage="true"
+        android:enableOnBackInvokedCallback="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:allowAudioPlaybackCapture="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustNothing"
+            android:enabled="true">
+            <!-- Boot theme while Flutter initializes -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+
+
+            <!-- Remote connection shortcut intent -->
+            <intent-filter>
+                <action android:name="com.n1g31.z3nf113.OPEN_REMOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="z3nf113" android:host="open_remote" />
+            </intent-filter>
+
+            <!-- PDF viewer intent -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+
+            <!-- Image viewer intent -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
+            <!-- Standard media and document viewer intent -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/rar" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/x-tar" />
+                <data android:mimeType="application/gzip" />
+                <data android:mimeType="application/x-bzip2" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+            </intent-filter>
+
+            <!-- System share sheet receiver -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+
+            <!--System file picker entry: When third-party App selects files, Z3nF113 is used as an optional source.
+ Appears in the system chooser/disambiguation dialog box and directly opens your own file browser,
+ After selecting, return it through document URI of Z3nF113DocumentsProvider.
+
+ All three actions must be registered. If one is missing, a batch of callers will be missed:
+ - GET_CONTENT: Can play chooser, Z3nF113 is juxtaposed with other sources (QQ / WeChat mostly use this)
+ - OPEN_DOCUMENT: The caller (official example writing method) will addCategory(OPENABLE),
+ When there is no OPENABLE in the filter, Z3nF113 does not match directly, and only DocumentsUI is left in the system.
+ One candidate ⇒ Do not play the disambiguation and go directly to the "Z3nF113 Storage" simple page.
+ 2026-10-04 Real machine verified this pitfall: when OPENABLE is missing, the user can only see the provider.
+ - PICK: Old-fashioned file selection entry
+
+ ⚠️ category matching rules: all categories declared by the caller must appear in the filter;
+ It is harmless to declare more filter (cover more callers), and it will be excluded if it is declared less. three filters
+ Add OPENABLE to cover both callers with and without this category.-->
+            <intent-filter>
+                <action android:name="android.intent.action.GET_CONTENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.OPEN_DOCUMENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.PICK" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias
+            android:name=".MainActivityDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_blue_gold"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!--Original default icon (classic style) as alternative icon-->
+        <activity-alias
+            android:name=".MainActivityOriginal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_default"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityClassic2"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_classic2"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityClassic3"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_classic3"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityCyberpunk"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_cyberpunk"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityGlassmorphism"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_glassmorphism"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityM3Expressive"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_m3_expressive"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityMinimalFlat"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_minimal_flat"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityNeumorphism"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_neumorphism"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityClassic4"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_classic4"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity3DGradient"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_3d_gradient"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityGlossyBlue"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_glossy_blue"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityPaperGray"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_paper_gray"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityMetalFrost"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_metal_frost"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityBlueFolder"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_blue_folder"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityBlueGold"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_blue_gold"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityBlueFolderWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_blue_folder_white"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityBlueFolderGradient"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_blue_folder_gradient"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivityDeepBlueGold"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_deep_blue_gold"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivitySunsetZf"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_sunset_zf"
+            android:label="Z3nF113"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Flutter plugin registration metadata -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+
+        <!--Disable Impeller, fallback to Skia renderer.
+ Some Android 15/16 devices (specific GPU drivers) experience UI freezes/frame drops under Impeller.
+ In particular, frame-by-frame redrawing stress amplifies when opening the soft keyboard; older devices (such as Android 11) are not affected.
+ Rolling back Skia can eliminate lag related to the device. If Impeller is stable in the future, it can be changed back to true.
+ Note: The root cause of the video black screen has nothing to do with Impeller (caused by the spline36 shader starting from 1.1.42.
+ Fixed to bilinear on 2026-09-15), do not accidentally change this switch due to black screen.
+ windowSoftInputMode uses adjustNothing (do not use adjustPan / adjustResize):
+ · adjustPan full-page panning will conflict with HyperOS Android 16 window animation;
+ · adjustResize will make Android actually resize the window ⇒ FlutterView height
+ Frame-by-frame changes ⇒ The entire widget tree is fully rearranged in every frame of the soft keyboard Insets animation
+ (RenderParagraph will redo text layout when constraints change), large storage of multiple files
+ On the device, it appears "like a slideshow" and it takes nearly a second to finish.
+ After changing adjustNothing, the window size is constant and the keyboard height is only passed
+ WindowInsets.Type.ime() reports to Flutter (this value is the same as windowSoftInputMode
+ Regardless, see FlutterView.onApplyWindowInsets of engine), so:
+ · The AnimatedPadding that comes with the dialog (AlertDialog) moves up according to viewInsets as usual;
+ · The resident page uses ShellMetricsStable to freeze the metrics without re-arranging a single frame.-->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
+
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <!-- FileProvider for sharing local files with external apps via Intent.createChooser -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!--1×1 Launch Widget: Use imported pictures as desktop icons.
+ The main desktop icon can only be a compile-time resource, and the widgets are drawn by the launcher and can carry runtime images.
+ It is the only universal and feasible solution for "replacing application icons with external images" on Android.-->
+        <receiver
+            android:name=".Z3nF113IconWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/z3nf113_icon_widget_info" />
+        </receiver>
+
+        <!--Z3nF113DocumentsProvider: **only** is responsible for "converting the path to document URI after the user selects the file"
+ Passed back to the third-party App" (grantUriPermissions read and write authorization also relies on it),
+ **Intentionally not declaring DOCUMENTS_PROVIDER this intent-filter**.
+
+ ⭐ 2026-10-04 Installation conclusion (obtained by comparing the two drawer screenshots line by line):
+ - **Only one record will appear for the same package in the system selector**: Statement DOCUMENTS_PROVIDER ⇒ Only display
+ "Z3nF113 Storage" root (click the entry body to enter the list page rendered by DocumentsUI, only pages with ↪
+ can jump to its own selector), the application entry is eaten by this root and will no longer appear;
+ No declaration ⇒ It is the turn of the "Z3nF113" application entry (click the title/icon to directly enter the Z3nF113 own selector).
+ - User priority decision (2026-10-04 15:0x): **Item to be used** - QQ/WeChat will list applications in the drawer
+ Click to go directly to your own file browser. Price: WorkBuddy/Chrome only lists the provider root**
+ Z3nF113 no longer appears in the drawer (official documentation aka DocumentsProvider with ACTION_GET_CONTENT
+ You should choose one of the two, supporting both will make the application appear twice in the selector, confusing users).
+ - ⚠️Framework limitation: provider is a background ContentProvider and cannot jump to Activity ⇒ The kind that only root
+ "Click on the item body to go directly to your browser" in the drawer **can't be done with any configuration**.
+
+ To restore the "Z3nF113 Storage" root: Change the provider below back to the paired label and add
+ <intent-filter>
+ <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+ </intent-filter>
+ ⚠️ intent-filter must be a **child element** of <provider>: writing outside provider will cause
+ <application>, AAPT directly reports "unexpected element <intent-filter> found in
+ <manifest><application>" build failed (stepped on 2026-10-04).2026-10-04). -->
+        <provider
+            android:name=".Z3nF113DocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS" />
+
+        <service
+            android:name=".FtpForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".WebSharingForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!--Real-time monitoring of in-place encrypted directories (new files are automatically encrypted), and events are returned to Dart for decision-making-->
+        <service
+            android:name=".CryptWatchForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!--audio_service media playback background service (MediaSessionCompat + MediaStyle notification, common to all Android versions)-->
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!--audio_service media button receiver (Bluetooth/wired headset/system media key, common to all versions)-->
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+    </application>
+    <!-- Package visibility queries for Android 11+ -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="*/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+        <package android:name="moe.shizuku.privileged.api" />
+        <intent>
+            <action android:name="rikka.shizuku.intent.action.REQUEST_PERMISSION" />
+        </intent>
+    </queries>
+</manifest>

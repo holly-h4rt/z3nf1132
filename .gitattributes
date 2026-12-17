@@ -1,0 +1,3 @@
+# pre-commit is a shell script: if it gets checked out as CRLF, sh fails with "bad interpreter" and refuses to run.
+# Applies only to this directory; does not affect the line-ending policy of other files in the repo.
+scripts/git-hooks/* text eol=lf

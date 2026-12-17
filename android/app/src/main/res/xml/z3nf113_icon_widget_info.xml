@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  1×1 launcher widget metadata.
+  minWidth/minHeight use the classic 1-cell size of 40dp, and targetCellWidth/Height (API 31+)
+  explicitly declare 1 cell as well, so it is 1×1 under both sizing algorithms; updatePeriodMillis=0 means no
+  periodic system refresh is needed (the app refreshes it itself when the image changes).
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/z3nf113_icon_widget_description"
+    android:initialLayout="@layout/widget_launcher_icon"
+    android:minHeight="40dp"
+    android:minWidth="40dp"
+    android:resizeMode="none"
+    android:targetCellHeight="1"
+    android:targetCellWidth="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

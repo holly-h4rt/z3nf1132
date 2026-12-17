@@ -1,0 +1,133 @@
+#!/bin/sh
+# ═════════════════════════════════════════════════════════════════════════════
+# Z3nF113 pre-commit guard
+#   Purpose: prevent broken commits where the caller is committed but the method it calls is not.
+#
+# Why this exists (2026-09-21 incident, commit 368a5fe):
+#   When multiple AI agents share one workspace, `git add <single file>` can include
+#   someone else's **uncommitted** changes in the same commit. This produced a commit like:
+#       apk_installer_service.dart called FileUtils.effectiveExtensionWithDot(...)
+#       but its definition in lib/core/utils.dart / lib/core/im_suffix.dart was not committed
+#   -> origin/dev **failed to compile** after push, while local `flutter analyze` stayed green
+#      (the local workspace contained everything, which masked the breakage).
+#
+# How it checks: it only looks at the **index** (`git ... --cached`, i.e. what is actually committed).
+#   If `ClassName.memberName` appears in the index, the member definition must exist in the
+#   definition file in the index:
+#     - `memberName(`   - method
+#     - `memberName =`  - constant / field / getter
+#   WARNING: both forms must be recognized. Early versions only accepted `name(` and misreported
+#      **constant references** such as `FileUtils.xxxExtensions` as "undefined", blocking normal
+#      commits (hit in practice on 2026-09-21, so selftest scenarios D/E were added).
+#   "Index only" is the key: uncommitted changes are not in the index, so this breakage is caught.
+#
+# Performance constraint (important): the local machine is Windows/MSYS, and **each forked process
+#   costs about 0.5-1s**. The whole run therefore makes only 4 git calls, and all comparison happens
+#   in the shell (no per-method git grep). Historical lesson: the first version ran one git grep per
+#   method and took 32 seconds in this repository, which was unusable.
+#
+# Other constraints:
+#   - Use only git + shell builtins (no awk/sed/grep/dirname) and finish in seconds;
+#   - Never block a commit on an internal error (a broken hook must not block normal commits);
+#   - To add a checked class, add one `Class|definition-file` line to TARGETS below.
+#
+# WARNING: this file must use **LF** line endings (CRLF makes sh report bad interpreter); this is
+#    enforced by `.gitattributes` with `scripts/git-hooks/* text eol=lf`.
+# To skip after confirming it is safe: `git commit --no-verify` (not recommended).
+# ═════════════════════════════════════════════════════════════════════════════
+
+# Targets: class|file containing its definition (relative to repo root; static utility classes invoked as <Class>.<method>)
+TARGETS='FileUtils|lib/core/utils.dart'
+
+# Scan scope (business code only, to avoid build/ etc.)
+SCAN_PATH='lib'
+
+fatal=0
+
+check_target() {
+  cls="$1"
+  def_file="$2"
+
+  # The definition file must be in the index; otherwise skip (e.g. first introduction of this class)
+  git ls-files --error-unmatch -- "$def_file" >/dev/null 2>&1 || return 0
+
+  # 1) All `cls.<method>` references in the index
+  refs=$(git grep --cached -o -h -E "${cls}\\.[A-Za-z_][A-Za-z0-9_]*" -- "$SCAN_PATH" 2>/dev/null) || refs=''
+  [ -z "$refs" ] && return 0
+
+  # 2) All occurrences of "identifier + `(` / `=` / `;`" in the indexed definition file
+  #    (method definitions, self-calls, constants and fields; prefer false positives over false negatives)
+  defs=$(git grep --cached -o -h -E "[A-Za-z_][A-Za-z0-9_]*[[:space:]]*[=(;]" -- "$def_file" 2>/dev/null) || defs=''
+
+  # Normalize into a newline-delimited name table: \n<name1>\n<name2>\n...
+  table=''
+  while IFS= read -r d; do
+    [ -z "$d" ] && continue
+    n=${d%?}                        # strip the trailing delimiter (( = ;)
+    n=${n%"${n##*[![:space:]]}"}    # then strip whitespace between the identifier and the delimiter
+    [ -z "$n" ] && continue
+    table="$table$n
+"
+  done <<EOF
+$defs
+EOF
+
+  # 3) Check each reference (pure shell comparison, no more forking)
+  missing=''
+  while IFS= read -r ref; do
+    [ -z "$ref" ] && continue
+    method=${ref#*.}
+    case "
+$table" in
+      *"
+$method
+"*) : ;;
+      *)
+        # The same member is often referenced in several places; report it only once
+        case "$missing" in
+          *" $cls.$method"*) : ;;
+          *) missing="$missing $cls.$method"; fatal=1 ;;
+        esac
+        ;;
+    esac
+  done <<EOF
+$refs
+EOF
+
+  if [ -n "$missing" ]; then
+    echo "" >&2
+    echo "✗ pre-commit guard: this commit references the following members, but they are not defined in $def_file (indexed version):" >&2
+    echo "   $missing" >&2
+    echo "  Common cause: the file that defines them has not been git added (or is still only in someone else's uncommitted workspace)." >&2
+    echo "  Fix: 'git add' the definition file as well, then commit again." >&2
+    echo "  Do not commit first and add the definition after on-device verification - pushed dev branches will fail to compile." >&2
+  fi
+}
+
+while IFS='|' read -r target_cls target_file; do
+  [ -z "$target_cls" ] && continue
+  check_target "$target_cls" "$target_file"
+done <<EOF
+$TARGETS
+EOF
+
+if [ "$fatal" -ne 0 ]; then
+  echo "" >&2
+  echo "This commit was blocked by the pre-commit guard (to skip anyway: git commit --no-verify)." >&2
+  exit 1
+fi
+
+# Advisory (does not block the commit): lib changes remain in the working tree but are not in this commit; use this to check whether a dependency was missed
+pending=$(git diff --name-only -- "$SCAN_PATH" 2>/dev/null) || pending=''
+if [ -n "$pending" ]; then
+  echo "[pre-commit advisory] These lib files are modified but not staged:"
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    echo "    $f"
+  done <<EOF
+$pending
+EOF
+  echo "    If this commit depends on their changes, git add them too; otherwise the 'caller committed, callee missing' breakage may recur."
+fi
+
+exit 0

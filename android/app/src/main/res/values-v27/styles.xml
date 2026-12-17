@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 27+ override: allow the window to extend into the notch/punch-hole (cutout) area.
+         If unset, the mode is default, and in landscape (fullscreen video) the system forces the window
+         to shrink back from the camera side, leaving a system-level black bar across the whole strip next to the camera
+         (the bar is drawn outside the window, so Flutter cannot handle it).
+         shortEdges: allows extending into short-edge cutouts in both portrait and landscape; standard practice for mainstream video apps.
+         Portrait insets are handled automatically by Flutter SafeArea/MediaQuery padding. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">?android:colorBackground</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

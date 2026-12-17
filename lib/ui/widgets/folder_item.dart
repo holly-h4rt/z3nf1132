@@ -1,0 +1,429 @@
+import 'package:flutter/material.dart';
+import '../../models/file_item_model.dart';
+import '../../models/file_filter_type.dart';
+import 'package:provider/provider.dart';
+import '../../providers/file_manager_provider.dart';
+import '../../core/utils.dart';
+import '../../core/icon_fonts/broken_icons.dart';
+import '../../services/pin_service.dart';
+import '../../services/app_manager_service.dart';
+import '../../core/restricted_path_variant.dart';
+import 'package:path/path.dart' as p;
+import 'dart:typed_data';
+import 'file_action_dialogs.dart';
+import 'remote_cloud_badge.dart';
+import 'package:z3nf113/l10n/generated/app_localizations.dart';
+import 'liquid_pressable.dart';
+
+class FolderItem extends StatelessWidget {
+  final FileItemModel folder;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onIconTap;
+  final Function(String) onAction;
+  final bool isSelected;
+  final double iconScale;
+  final double itemPaddingMultiplier;
+  final bool showShowInLocationOption;
+  // Whether to render the "More Actions" button in the upper right corner. File Picker (InternalFilePickerScreen)
+  // Pass false when reusing this component - the selector will not be renamed/deleted/set as homepage.
+  final bool showActionMenu;
+
+  const FolderItem({
+    super.key,
+    required this.folder,
+    required this.onTap,
+    this.onLongPress,
+    this.onIconTap,
+    required this.onAction,
+    this.isSelected = false,
+    this.iconScale = 1.0,
+    this.itemPaddingMultiplier = 1.0,
+    this.showShowInLocationOption = false,
+    this.showActionMenu = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // showActionMenu=false (the file selector reuses this component) and user settings
+    // hideActionMenuButtons Equivalent: Do not render the "more" button and display the information area on the right instead.
+    final hideActionMenu = !showActionMenu ||
+        context.select<FileManagerProvider, bool>(
+          (p) => p.hideActionMenuButtons,
+        );
+    final isHighlighted = context.select<FileManagerProvider, bool>(
+      (p) =>
+          p.forceHighlightedPaths.contains(folder.path) ||
+          (p.enableFolderHighlight && p.highlightedPaths.contains(folder.path)),
+    );
+
+    final showRemoteBadge = context.select<FileManagerProvider, bool>(
+      (p) => p.effectiveShowRemoteCloudBadge,
+    );
+
+    final cardMargin = EdgeInsets.symmetric(
+      horizontal: (16 * itemPaddingMultiplier).clamp(4.0, 32.0),
+      vertical: (4 * itemPaddingMultiplier).clamp(-4.0, 16.0),
+    );
+
+    final child = Card(
+      margin: cardMargin,
+      color: isSelected
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.4)
+          : theme.colorScheme.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isSelected
+              ? theme.colorScheme.primary
+              : theme.dividerColor.withValues(alpha: 0.1),
+          width: isSelected ? 1.5 : 1.0,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          children: [
+            Padding(
+              padding: EdgeInsets.all(
+                (12.0 * itemPaddingMultiplier).clamp(4.0, 24.0),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GestureDetector(
+                    onTap: onIconTap ?? onLongPress,
+                    child: Stack(
+                      children: [
+                        if (folder.isEncrypted)
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            child: Container(
+                              padding: EdgeInsets.all(2 * (1 + (iconScale - 1) * 0.3)),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                borderRadius: BorderRadius.only(
+                                  topLeft: Radius.circular(12),
+                                  bottomRight: Radius.circular(8),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.lock,
+                                size: 10 * (1 + (iconScale - 1) * 0.3),
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        Container(
+                          width: 48 * iconScale,
+                          height: 48 * iconScale,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.primary.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: (() {
+                            // Paths under restricted directories (Shizuku/root) may have invisible bypasses
+                            // tag (U+200B zero-width character / '/./' component), bare endsWith
+                            // will be disconnected and missed, resulting in the package name folder under Android/data
+                            // App icons are not shown (only default folder icons are shown). Peel first
+                            // Mark and then judge, the clean path is returned as is, and the behavior remains unchanged.
+                            final cleanFolderPath =
+                                stripRestrictedVariantMarkers(folder.path);
+                            final parentPath = p
+                                .dirname(cleanFolderPath)
+                                .toLowerCase();
+                            final isPackageFolder =
+                                parentPath.endsWith('/android/data') ||
+                                parentPath.endsWith('/android/obb') ||
+                                parentPath.endsWith(r'\android\data') ||
+                                parentPath.endsWith(r'\android\obb');
+
+                            if (isPackageFolder && !isSelected) {
+                              // The package name also uses the cleaned basename to avoid random variation tags.
+                              // folder.name cannot find the package passed to the native PackageManager.
+                              final packageName = p.basename(cleanFolderPath);
+                              return FutureBuilder<Uint8List?>(
+                                // Reuse the same Future + synchronize initialData: icon when scrolling quickly
+                                // No longer being pushed back to the default folder icon (see AppManagerService annotation).
+                                initialData: AppManagerService.peekAppIcon(
+                                  packageName,
+                                ),
+                                future: AppManagerService.getAppIcon(
+                                  packageName,
+                                ),
+                                builder: (context, snapshot) {
+                                  if (snapshot.data != null) {
+                                    return Center(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.memory(
+                                          snapshot.data!,
+                                          width: 38 * iconScale,
+                                          height: 38 * iconScale,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Icon(
+                                            FileUtils.getFolderIcon(
+                                              context.select<
+                                                FileManagerProvider,
+                                                String
+                                              >((p) => p.folderIconOption),
+                                            ),
+                                            color: theme.colorScheme.primary,
+                                            size: 28 * iconScale,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  return Icon(
+                                    FileUtils.getFolderIcon(
+                                      context
+                                          .select<FileManagerProvider, String>(
+                                            (p) => p.folderIconOption,
+                                          ),
+                                    ),
+                                    color: theme.colorScheme.primary,
+                                    size: 28 * iconScale,
+                                  );
+                                },
+                              );
+                            }
+
+                            return Icon(
+                              isSelected
+                                  ? Broken.tick_circle
+                                  : FileUtils.getFolderIcon(
+                                      context
+                                          .select<FileManagerProvider, String>(
+                                            (p) => p.folderIconOption,
+                                          ),
+                                    ),
+                              color: isSelected
+                                  ? theme.colorScheme.onPrimary
+                                  : theme.colorScheme.primary,
+                              size: 28 * iconScale,
+                            );
+                          })(),
+                        ),
+                        if (folder.isRemote && showRemoteBadge)
+                          RemoteCloudBadge(
+                            size: 12 * (1 + (iconScale - 1) * 0.3),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            if (PinService.isPinned(folder.path)) ...[
+                              Icon(
+                                Icons.push_pin_rounded,
+                                size: 14 * (1 + (iconScale - 1) * 0.3),
+                                color: Colors.orange,
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                              child: Text(
+                                folder.name,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15 * (1 + (iconScale - 1) * 0.3),
+                                ),
+                                maxLines:
+                                    context.select<FileManagerProvider, bool>(
+                                      (p) => p.adaptiveMultiLineNames,
+                                    )
+                                    ? 3
+                                    : 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        // issue #83: Only select the 5 display settings this information row depends on
+                        // (record equality comparison), no longer the whole provider Consumer——
+                        // Selection/progress, etc. irrelevant notifyListeners no longer rebuild during scrolling
+                        // All visible items. Method calls go through read, no additional subscriptions are required.
+                        Builder(builder: (context) {
+                          final settings = context.select(
+                            (FileManagerProvider p) => (
+                              filter: p.filterType,
+                              hideDate: p.hideTimeAndDate,
+                              count: p.showFolderContentsCount,
+                              size: p.showFolderSizes,
+                              use24: p.use24HourFormat,
+                            ),
+                          );
+                          final provider =
+                              context.read<FileManagerProvider>();
+                          final activeFilter = settings.filter;
+                            if (activeFilter != FileFilterType.all) {
+                              return FutureBuilder<int>(
+                                future: provider.getMatchingFileCount(
+                                  folder.path,
+                                  activeFilter,
+                                ),
+                                builder: (context, snapshot) {
+                                  final count = snapshot.data ?? 0;
+                                  final name = provider.getFilterTypeName(
+                                    activeFilter,
+                                    count,
+                                  );
+                                  return Text(
+                                    '$count $name',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  );
+                                },
+                              );
+                            } else {
+                              if (provider.hideTimeAndDate &&
+                                  !provider.showFolderContentsCount &&
+                                  !provider.showFolderSizes) {
+                                return const SizedBox.shrink();
+                              }
+                              return FutureBuilder<List<int>>(
+                                future: Future.wait([
+                                  provider.showFolderContentsCount
+                                      ? provider.getFolderItemCount(
+                                          folder.path,
+                                          isRemote: folder.isRemote,
+                                        )
+                                      : Future.value(-1),
+                                  provider.showFolderSizes
+                                      ? provider.getFolderSize(
+                                          folder.path,
+                                          isRemote: folder.isRemote,
+                                        )
+                                      : Future.value(-1),
+                                ]),
+                                builder: (context, snapshot) {
+                                  final data = snapshot.data;
+                                  final count = (data != null && data[0] != -1)
+                                      ? data[0]
+                                      : null;
+                                  final size = (data != null && data[1] != -1)
+                                      ? data[1]
+                                      : null;
+
+                                  final parts = <String>[];
+                                  if (count != null) {
+                                    parts.add(
+                                      count == 1
+                                          ? L10n.of(context).msg32a1bd25
+                                          : L10n.of(context).count4(count),
+                                    );
+                                  }
+                                  if (size != null) {
+                                    parts.add(FileUtils.formatBytes(size, 1));
+                                  }
+                                  if (!provider.hideTimeAndDate) {
+                                    parts.add(
+                                      FileUtils.formatDateShort(
+                                        folder.modified,
+                                        use24Hour: provider.use24HourFormat,
+                                      ),
+                                    );
+                                  }
+
+                                  if (parts.isEmpty)
+                                    return const SizedBox.shrink();
+
+                                  return Text(
+                                    parts.join(' • '),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.textTheme.bodySmall?.color
+                                          ?.withValues(alpha: 0.6),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  );
+                                },
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!hideActionMenu) const SizedBox(width: 32),
+                ],
+              ),
+            ),
+            if (!hideActionMenu)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: IconButton(
+                  icon: const Icon(Icons.more_vert, size: 18),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  onPressed: () {
+                    FileActionSheet.show(
+                      context,
+                      onAction,
+                      showSetAsHome: true,
+                      // Folders also provide "open method" (open the directory with a third-party application)
+                      openWith: true,
+                      isCurrentHome:
+                          context.read<FileManagerProvider>().homeDirectory ==
+                              folder.path,
+                      showShare: !folder.isRemote,
+                      filePath: folder.path,
+                      isEncrypted: folder.isEncrypted,
+                      isPinned: PinService.isPinned(folder.path),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    return LiquidPressable(pressScale: 1.02, child: Stack(
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 500),
+              opacity: isHighlighted ? 1.0 : 0.0,
+              child: Container(
+                margin: cardMargin,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ));
+  }
+}

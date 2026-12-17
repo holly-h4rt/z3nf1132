@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget fallback background: rounded backplate shown through transparent areas of the image (matches Z3nF113's dark tone) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#1B1B1B" />
+    <corners android:radius="24dp" />
+</shape>

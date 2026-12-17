@@ -1,0 +1,204 @@
+name: z3nf113 
+description: "A Beautiful File Manager."  
+# The following line prevents the package from being accidentally published to  
+# pub.dev using `flutter pub publish`. This is preferred for private packages.  
+publish_to: 'none' # Remove this line if you wish to publish to pub.dev  
+  
+# The following defines the version and build number for your application.  
+# A version number consists of three numbers separated by dots, like 1.2.43,  
+# followed by an optional build number separated by a +.  
+# Both the version and the build number may be overridden in Flutter  
+# builds by specifying --build-name and --build-number, respectively.  
+# On Android, the build name is used as versionName and the build number as versionCode.  
+# On iOS, the build name is used as CFBundleShortVersionString and the build number as CFBundleVersion.  
+# On Windows, the build name provides the major, minor, and patch parts of the product and file versions,  
+# while the build number is used as the build suffix.  
+version: 0.0.7+125
+  
+environment:  
+  sdk: ^3.11.5  
+  
+# Dependencies specify other packages that your package needs in order to work.  
+# To automatically upgrade your package dependencies to the latest versions,  
+# consider running `flutter pub upgrade --major-versions`. Alternatively,  
+# you can manually update the version numbers below to the latest versions available on pub.dev.  
+# To see which dependencies have newer versions available, run `flutter pub outdated`.  
+dependency_overrides:
+  # syncfusion_flutter_pdfviewer 33.x declares device_info_plus ^12.1.0, but its
+  # only use is DeviceInfoPlugin().androidInfo, whose API is unchanged in 13.x.
+  # Forcing 13.x is required to align win32 with file_picker 13.
+  device_info_plus: ^13.3.0
+  # Local copy of photo_manager 3.12.0 (latest): the only change is replacing
+  # `apply plugin: 'kotlin-android'` with `project.pluginManager.apply(...)` so
+  # Flutter's built-in-Kotlin scanner does not flag it.
+  photo_manager:
+    path: plugins/photo_manager
+  on_audio_query_platform_interface:  
+    git:  
+      url: https://github.com/MSOB7YY/on_audio_query  
+      path: packages/on_audio_query_platform_interface  
+  # Local fork: fixes issue #95, "Reply Already submitted", which causes a main-thread crash.  
+  # In the upstream on_audio_query_android, the no-permission branch of onMethodCall calls  
+  # result.error but does not return. The query coroutine (viewModelScope.launch,  
+  # Dispatchers.Main.immediate) then calls result.success, causing a second reply.  
+  # This happens every time audio is queried on a newly installed app before permission is granted.  
+  # Fix: add returns after errors and empty-path scans, wrap the entry point with a replyOnce guard,  
+  # and use the result captured when the permission request was initiated in the permission callback  
+  # instead of reading the latest value from a singleton.  
+  # See the z3nF113 fork patch comments in plugins/on_audio_query_android.  
+  on_audio_query_android:  
+    path: plugins/on_audio_query_android  
+  # Local fork: fixes audio_service 0.18.18 so media controls appear in the notification shade on Android 13+.  
+  # See the comments in plugins/audio_service's AudioService.java  
+  audio_service:  
+    path: plugins/audio_service  
+  # Local fork: fixes the "wait 300 ms for every FTP command" issue in ftpconnect 2.0.10.  
+  # Upstream FTPSocket.readResponse polls RawSocket.available() at a fixed 300 ms interval.  
+  # Since sendCommand writes a command and immediately reads its response, the response  
+  # has not arrived by the first check, so every command waits an extra 300 ms.  
+  # Listing a directory requires four commands—CWD + PASV + MLSD + 226—so each  
+  # "enter directory / go up one level" operation takes about 1.2 seconds longer.  
+  # The same applies to connecting, finalizeUpload polling, deleting, renaming, and so on.  
+  # This is the main reason FTP browsing is noticeably slower than SFTP/SMB/WebDAV,  
+  # which all read responses using event-driven mechanisms.  
+  # Fix: poll every 2 ms for the first byte (backing off to 25 ms after 200 ms)  
+  # and use a 10 ms quiet window to ensure the response is complete.  
+  # See the readResponse comments in plugins/ftpconnect/lib/src/ftp_socket.dart.  
+  # Note: unlike the file_picker fork, this fork is included in the plugins/ directory  
+  # and committed to the repository, so collaborators and fresh clones can build without local setup.  
+  ftpconnect:  
+    path: plugins/ftpconnect  
+  
+dependencies:  
+  flutter:  
+    sdk: flutter  
+  flutter_localizations:  
+    sdk: flutter  
+  flutter_avif: ^3.1.0  
+  
+  # The following adds the Cupertino Icons font to your application.  
+  # Use it with the CupertinoIcons class for iOS-style icons.  
+  cupertino_icons: ^1.0.8  
+  path_provider: ^2.1.3  
+  shared_preferences: ^2.2.3  
+  permission_handler: ^13.0.1  
+  provider: ^6.1.2  
+  open_filex: ^4.4.0  
+  intl: ^0.20.2  
+  mime: ^2.0.0  
+  path: ^1.9.0  
+  photo_manager: ^3.3.0  
+  on_audio_query:  
+    git:  
+      url: https://github.com/MSOB7YY/on_audio_query  
+      path: packages/on_audio_query  
+  photo_view: ^0.15.0  
+  # A pure-Dart image-processing library: the editor, zooming, and EXIF removal  
+  # all use pure-Dart implementations outside dart:ui, avoiding the Gradle risks  
+  # associated with adding native plugins such as image_editor/photo_filters.  
+  image: ^4.0.0  
+  # Pin the media_kit packages to the currently resolved versions. A previous pub upgrade  
+  # pulled in an incompatible combination of native libraries through `any`.  
+  # When upgrading, update these versions explicitly and run regression tests on the player.  
+  media_kit: ^1.2.6  
+  media_kit_video: ^2.0.1  
+  media_kit_libs_video: ^1.0.7  
+  syncfusion_flutter_pdfviewer: ^33.2.6  
+  flutter_svg: ^2.0.0  
+  archive: ^3.6.1  
+  # Pure-Dart archive-reading library: adds support for 7z and .rar  
+  # (RAR4/RAR5, including AES-256 passwords and encrypted headers).  
+  # It has no FFI or native code and does not involve Gradle/NDK.  
+  koni_archive: ^0.9.0  
+  dart_lz4: ^1.0.0  
+  just_zstd: ^0.2.0  
+  flutter_markdown: ^0.7.3  
+  flutter_widget_from_html: ^0.17.2  
+  docx_to_text: ^1.0.1  
+  excel: ^4.0.6  
+  xml: ^6.6.1  
+  excel2003: ^1.0.0  
+  url_launcher: ^6.2.6  
+  sqflite: ^2.4.2+1  
+  share_plus: ^13.3.1
+  crypto: ^3.0.3  
+  ftpconnect: ^2.0.10  
+  dartssh2: ^3.3.1  
+  audio_service: ^0.18.17  
+  device_info_plus: ^13.3.0
+  package_info_plus: ^10.2.2
+  charset: ^2.0.0  
+  auto_size_text: ^3.0.0  
+  # EXIF reader: extracts camera settings, GPS, focal length, and other metadata  
+  # for image properties and the image viewer.  
+  exif: ^3.3.0  
+  file_picker: ^13.6.1
+  cryptography_plus: ^3.0.0  
+  # Xsalsa20-Poly1305 (NaCl secretbox): required for content encryption/decryption  
+  # in the rclone crypto compatibility layer.  
+  # cryptography_plus does not provide XSalsa20 (it only has XChaCha20),  
+  # so pinenacl is an explicit dependency.  
+  pinenacl: ^0.6.0  
+  local_auth: ^3.0.2  
+  flutter_secure_storage: ^10.3.1  
+  qr_flutter: ^4.1.0  
+  # QR scanning: switched to an open-source solution (issue #40), completely removing  
+  # the closed-source Google ML Kit dependency.  
+  # camera uses the system CameraX (Apache-2.0), and zxing2 is a pure-Dart port of ZXing (Apache-2.0).  
+  camera: ^0.12.2  
+  zxing2: ^0.2.4  
+  
+dev_dependencies:  
+  flutter_test:  
+    sdk: flutter  
+  
+  # The "flutter_lints" package below contains a set of recommended lints  
+  # to encourage good coding practices. The lint set is enabled in the  
+  # analysis_options.yaml file. See that file for details on disabling lints.  
+  flutter_lints: ^6.0.0  
+  
+# For information on the generic Dart part of this file, see:  
+# https://dart.dev/tools/pub/pubspec  
+  
+# The following section is specific to Flutter packages.  
+flutter:  
+  generate: true  
+  
+  # The following line ensures that the Material Icons font is  
+  # included with your application.  
+  uses-material-design: true  
+  
+  fonts:  
+    - family: broken  
+      fonts:  
+        - asset: assets/fonts/broken.ttf  
+    - family: broken_filled  
+      fonts:  
+        - asset: assets/fonts/broken_filled.ttf  
+    - family: Ndot57  
+      fonts:  
+        - asset: assets/fonts/ndot/Ndot57-Regular.otf  
+    - family: NType82  
+      fonts:  
+        - asset: assets/fonts/ndot/NType82-Regular.otf  
+    - family: LexendDeca  
+      fonts:  
+        - asset: assets/fonts/LexendDeca/LexendDeca-Black.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-Bold.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-ExtraBold.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-ExtraLight.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-Light.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-Medium.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-Regular.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-SemiBold.ttf  
+        - asset: assets/fonts/LexendDeca/LexendDeca-Thin.ttf  
+
+  assets:  
+    - assets/ic_launcher.webp  
+    - assets/logo/  
+  
+  # An image asset can refer to one or more resolution-specific variants; see:  
+  # https://flutter.dev/to/resolution-aware-images  
+  
+  # For details about adding assets from package dependencies, see:  
+  # https://flutter.dev/to/asset-from-package  
